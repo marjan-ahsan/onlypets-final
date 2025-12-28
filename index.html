@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>OnlyPets - Find Your Fur-ever Friend</title>
+  <style>
+    /* Theme Variables */
+    :root {
+      --transition-speed: 0.3s;
+
+      /* Day Mode Palette Variables */
+      --bg-base: #F0F2F5;
+      --bg-secondary: #ECEFF1;
+      --primary-accent: #4A90E2;
+      --secondary-accent: #FFB74D;
+      --text-primary: #212121;
+      --text-secondary: #616161;
+      --success: #81C784;
+      --border-divider: #CFD8DC;
+    }
+
+    /* Dark Mode (Default) */
+    html.dark {
+      background: #0D1117;
+      color: #F0F6FC;
+    }
+
+    html.dark .brand-bg {
+      background: #0D1117;
+    }
+
+    html.dark .brand-card {
+      background: rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(10px);
+    }
+
+    html.dark .text-themed {
+      color: #F0F6FC;
+    }
+
+    html.dark .text-themed-secondary {
+      color: #9ca3af;
+    }
+
+    /* Light Mode (Day Mode Palette Applied) */
+    html.light {
+      background: var(--bg-base);
+      color: var(--text-primary);
+    }
+
+    html.light .brand-bg {
+      background: var(--bg-base);
+    }
+
+    html.light .brand-card {
+      background: var(--bg-secondary);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+    }
+
+    html.light .text-themed {
+      color: var(--text-primary);
+    }
+
+    html.light .text-themed-secondary {
+      color: var(--text-secondary);
+    }
+
+    html.light .header-blur {
+      background: rgba(236, 239, 241, 0.8) !important;
+      border-color: var(--border-divider) !important;
+    }
+
+    html.light .border-white\/10,
+    html.light .border-white\/20 {
+      border-color: var(--border-divider) !important;
+    }
+
+    html.light .text-white {
+      color: var(--text-primary) !important;
+    }
+
+    html.light .text-gray-300,
+    html.light .text-gray-400 {
+      color: var(--text-secondary) !important;
+    }
+
+    /* Primary Blue Accent Overrides */
+    html.light .text-blue-400,
+    html.light .text-blue-500,
+    html.light .text-blue-600,
+    html.light .brand-blue,
+    html.light .brand-blue-light {
+      color: var(--primary-accent) !important;
+    }
+
+    html.light .bg-blue-600,
+    html.light .bg-primary,
+    html.light .brand-gradient-bg {
+      background: var(--primary-accent) !important;
+    }
+
+    html.light .ring-blue-500\/20,
+    html.light .ring-blue-500\/40 {
+      --tw-ring-color: rgba(74, 144, 226, 0.3) !important;
+    }
+
+    html.light .brand-gradient-text {
+      background: var(--primary-accent);
+      background-clip: text;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* Secondary Amber Accent (Highlights) */
+    html.light .text-yellow-400,
+    html.light .hover\:text-yellow-400:hover {
+      color: var(--secondary-accent) !important;
+    }
+
+    html.light .hover\:scale-105:hover {
+      box-shadow: 0 10px 15px -3px rgba(255, 183, 77, 0.2);
+    }
+
+    /* Light mode input fields */
+    html.light input,
+    html.light textarea,
+    html.light select {
+      background-color: #FFFFFF !important;
+      color: var(--text-primary) !important;
+      border-color: var(--border-divider) !important;
+    }
+
+    html.light input::placeholder,
+    html.light textarea::placeholder {
+      color: var(--text-secondary) !important;
+      opacity: 0.7;
+    }
+
+    html.light input:disabled,
+    html.light textarea:disabled {
+      background-color: #F5F5F5 !important;
+      color: #BDBDBD !important;
+    }
+
+    /* Light mode buttons and tags */
+    html.light .bg-white\/10,
+    html.light .bg-white\/20,
+    html.light .bg-slate-700 {
+      background-color: var(--bg-secondary) !important;
+      border-color: var(--border-divider) !important;
+    }
+
+    html.light .text-gray-300 {
+      color: var(--text-primary) !important;
+    }
+
+    html.light button,
+    html.light .brand-card {
+      color: var(--text-primary) !important;
+    }
+
+    /* Success States */
+    html.light .text-green-400,
+    html.light .text-green-500 {
+      color: var(--success) !important;
+    }
+
+    /* Footer adjustments */
+    html.light footer {
+      background-color: var(--bg-secondary) !important;
+      border-top: 1px solid var(--border-divider) !important;
+    }
+
+    /* Smooth transitions */
+    html,
+    .brand-bg,
+    .brand-card,
+    header,
+    footer,
+    nav {
+      transition: background var(--transition-speed) ease, color var(--transition-speed) ease, border-color var(--transition-speed) ease;
+    }
+  </style>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+    }
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap"
+    rel="stylesheet">
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    body {
+      font-family: 'Poppins', sans-serif;
+      overscroll-behavior-y: contain;
+    }
+
+    .brand-bg {
+      background-color: #0D1117;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+
+    .brand-card {
+      background-color: #161B22;
+    }
+
+    .brand-blue-light {
+      color: #3B82F6;
+    }
+
+    .brand-blue {
+      color: #2563EB;
+    }
+
+    .brand-gradient-text {
+      background: linear-gradient(to right, #3B82F6, #2563EB);
+      background-clip: text;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand-gradient-bg {
+      background-image: linear-gradient(to right, #3B82F6, #2563EB);
+    }
+
+    .shadow-glow {
+      box-shadow: 0 0 15px rgba(59, 130, 246, 0.5), 0 0 5px rgba(59, 130, 246, 0.4);
+    }
+
+    .header-blur {
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .perspective-btn {
+      transform-style: preserve-3d;
+      transition: transform 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    }
+
+    .perspective-btn:hover {
+      transform: perspective(800px) rotateX(25deg) translateY(-4px);
+    }
+
+    .perspective-btn:active {
+      transform: perspective(800px) rotateX(15deg) translateY(0px);
+    }
+
+    @keyframes fadeInUp {
+      from {
+        opacity: 0;
+        transform: translate3d(0, 40px, 0);
+      }
+
+      to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+      }
+    }
+
+    .fade-in-up {
+      animation: fadeInUp 0.8s ease-out forwards;
+    }
+
+    @keyframes heart-pulse {
+      0% {
+        transform: scale(1);
+      }
+
+      50% {
+        transform: scale(1.4);
+      }
+
+      100% {
+        transform: scale(1);
+      }
+    }
+
+    .animate-heart-pulse {
+      animation: heart-pulse 0.4s ease-in-out;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(-10px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .animate-fadeIn {
+      animation: fadeIn 0.3s ease-out forwards;
+    }
+  </style>
+  <script type="importmap">
+{
+  "imports": {
+    "@supabase/supabase-js": "https://aistudiocdn.com/@supabase/supabase-js@^2.44.4",
+    "lucide-react": "https://aistudiocdn.com/lucide-react@^0.552.0",
+    "react/": "https://aistudiocdn.com/react@^19.2.0/",
+    "react": "https://aistudiocdn.com/react@^19.2.0",
+    "recharts": "https://aistudiocdn.com/recharts@^3.3.0",
+    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.0/",
+    "react-router-dom": "https://aistudiocdn.com/react-router-dom@^7.9.5"
+  }
+}
+</script>
+  <link rel="stylesheet" href="/index.css">
+</head>
+
+<body>
+  <div id="root"></div>
+  <script type="module" src="/index.tsx"></script>
+</body>
+
+</html>
