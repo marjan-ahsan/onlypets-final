@@ -45,6 +45,7 @@ const AppLayout = () => {
           <Route path="/adopt/:petId/apply" element={<AdoptionFormPage />} />
           <Route path="/pet/:petId/:petName" element={<PetDetailsPage />} />
           <Route path="/contact" element={<ContactPage />} />
+          <Route path="/list-pet" element={<ListPetPage />} />
 
           {/* Admin Routes */}
           <Route path="/admin" element={<AdminDashboard />}>
@@ -64,6 +65,7 @@ const AppLayout = () => {
           <Route path="/pet-care-guide" element={<PetCareGuidePage />} />
           <Route path="/volunteer" element={<VolunteerPage />} />
           <Route path="/donate" element={<DonatePage />} />
+          <Route path="/about" element={<AboutPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>

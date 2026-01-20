@@ -106,8 +106,9 @@ const AdoptionFormPage: React.FC = () => {
       }]);
 
     if (error) {
-      console.error("Error submitting application:", error);
-      setFormError("There was an error submitting your application. Please try again.");
+      console.error("Error submitting application (Full):", JSON.stringify(error, null, 2));
+      alert(`Submission Error: ${error.message || JSON.stringify(error)}`); // Temporary alert to see error immediately
+      setFormError(`There was an error submitting your application: ${error.message || 'Unknown error'}`);
       setSubmitting(false);
     } else {
       setSubmitted(true);

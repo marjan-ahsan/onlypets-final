@@ -1,6 +1,6 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { Pet } from '../types';
-import { X, MapPin, Check, Dog, Cat, Rabbit, Bird, HeartHandshake, Mail, Phone, Facebook, Instagram } from 'lucide-react';
+import { X, MapPin, Check, Dog, Cat, Rabbit, Bird, HeartHandshake, Mail, Phone, Facebook, Instagram, ExternalLink } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 interface PetDetailModalProps {
@@ -19,36 +19,43 @@ const PetDetailModal: React.FC<PetDetailModalProps> = ({ pet, onClose }) => {
 
   const hasContactInfo = pet.submitted_by_email || pet.contact_phone || pet.contact_facebook || pet.contact_instagram;
 
-  // Prevent body scroll locking to allow "stalking" (scrolling the list while viewing details)
-  // We strictly DON'T lock body scroll here as per user request.
-
   return (
-    <div className="fixed inset-0 z-[100] flex justify-end pointer-events-none">
-      {/* 
-        Side Drawer Container 
-        pointer-events-auto ensures interactions within the drawer work.
-        The parent has pointer-events-none, so clicks outside pass through to the page!
-      */}
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      {/* Centered Modal Container - respects navbar and bottom space */}
       <div
-        className="w-full max-w-lg h-full bg-[#161B22]/95 backdrop-blur-xl border-l border-white/10 shadow-2xl transform transition-transform duration-300 ease-in-out pointer-events-auto flex flex-col"
-        style={{ animation: 'slideInRight 0.3s ease-out' }}
+        className="w-full max-w-2xl max-h-[calc(100vh-120px)] mt-20 bg-[#161B22]/98 backdrop-blur-xl border border-white/10 shadow-2xl rounded-2xl transform transition-all duration-300 ease-out flex flex-col overflow-hidden"
+        style={{ animation: 'modalFadeIn 0.3s ease-out' }}
+        onClick={(e) => e.stopPropagation()}
       >
-        {/* Header - Fixed at top of drawer */}
-        <div className="p-5 flex justify-between items-center bg-[#161B22] border-b border-white/10 shrink-0">
-          <div>
-            <h2 className="text-2xl font-bold text-white">{pet.name}</h2>
-            <p className="text-sm text-gray-400">{pet.breed}</p>
+        {/* Header - Fixed at top of modal */}
+        <div className="p-5 flex justify-between items-start bg-[#0D1117] border-b border-white/10 shrink-0">
+          <div className="flex-1">
+            <div className="flex items-center gap-3 flex-wrap">
+              <h2 className="text-2xl font-bold text-white">{pet.name}</h2>
+              <Link
+                to={`/adopt/${pet.id}`}
+                onClick={onClose}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-blue-400 hover:text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 rounded-full transition-all duration-300"
+              >
+                <ExternalLink size={14} />
+                Full Page
+              </Link>
+            </div>
+            <p className="text-sm text-gray-400 mt-1">{pet.breed}</p>
           </div>
           <button
             onClick={onClose}
-            className="p-2 bg-white/5 hover:bg-white/10 rounded-full text-gray-400 hover:text-white transition-colors"
+            className="p-2 bg-white/5 hover:bg-white/10 rounded-full text-gray-400 hover:text-white transition-colors ml-2"
           >
             <X size={24} />
           </button>
         </div>
 
         {/* Scrollable Content Area */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-8 custom-scrollbar">
+        <div className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar">
           {/* Photos */}
           <div className="space-y-3">
             <div className="aspect-video w-full rounded-xl overflow-hidden border border-white/10">
@@ -66,7 +73,7 @@ const PetDetailModal: React.FC<PetDetailModalProps> = ({ pet, onClose }) => {
           </div>
 
           {/* Quick Stats */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-3">
             <div className="bg-white/5 p-3 rounded-lg border border-white/5">
               <span className="text-xs text-gray-400 uppercase tracking-wider block mb-1">Gender</span>
               <span className={`font-semibold ${pet.gender === 'Male' ? 'text-blue-400' : 'text-pink-400'}`}>{pet.gender}</span>
@@ -183,22 +190,23 @@ const PetDetailModal: React.FC<PetDetailModalProps> = ({ pet, onClose }) => {
         </div>
 
         {/* Footer - Fixed at bottom */}
-        <div className="p-5 border-t border-white/10 bg-[#161B22] shrink-0">
-          <Link to={`/adopt/${pet.id}/apply`} className="w-full flex items-center justify-center gap-2 py-3.5 px-6 font-bold text-white brand-gradient-bg rounded-lg hover:shadow-lg hover:shadow-blue-500/20 transform hover:-translate-y-1 transition-all duration-300">
+        <div className="p-5 border-t border-white/10 bg-[#0D1117] shrink-0">
+          <Link to={`/adopt/${pet.id}/apply`} className="w-full flex items-center justify-center gap-2 py-3.5 px-6 font-bold text-white brand-gradient-bg rounded-lg hover:shadow-lg hover:shadow-blue-500/20 transform hover:-translate-y-0.5 transition-all duration-300">
             <HeartHandshake size={20} />
             Start Adoption Process
           </Link>
-          <div className="mt-3 flex justify-center">
-            <Link to={`/adopt/${pet.id}`} className="text-sm text-blue-400 hover:text-blue-300 hover:underline flex items-center gap-1">
-              Open Full Page <span className="text-xs">↗</span>
-            </Link>
-          </div>
         </div>
       </div>
       <style>{`
-        @keyframes slideInRight {
-          from { transform: translateX(100%); }
-          to { transform: translateX(0); }
+        @keyframes modalFadeIn {
+          from { 
+            opacity: 0;
+            transform: scale(0.95) translateY(20px);
+          }
+          to { 
+            opacity: 1;
+            transform: scale(1) translateY(0);
+          }
         }
         .custom-scrollbar::-webkit-scrollbar {
           width: 6px;

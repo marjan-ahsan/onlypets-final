@@ -1,7 +1,8 @@
+
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { AdoptionRequest } from '../../types';
 import { supabase } from '../../lib/supabaseClient';
-import { Search, Check, X, Eye, LoaderCircle } from 'lucide-react';
+import { Search, Check, X, Eye, LoaderCircle, RefreshCw } from 'lucide-react';
 import AdoptionRequestDetailModal from './AdoptionRequestDetailModal';
 
 // FIX: Wrap Checkbox component in React.forwardRef to allow passing a ref to the underlying input element.
@@ -20,6 +21,7 @@ const getStatusBadge = (status: AdoptionRequest['status']) => {
     case 'pending': return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300';
     case 'reviewed': return 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300';
     case 'declined': return 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300';
+    default: return 'bg-slate-100 text-slate-800 dark:bg-slate-900/50 dark:text-slate-300';
   }
 };
 
@@ -36,7 +38,7 @@ const AdoptionRequestCard: React.FC<{
           <div className="flex items-center gap-3">
             <Checkbox checked={isSelected} onChange={onSelect} />
             <div>
-              <p className="font-bold text-slate-800 dark:text-slate-200">{request.pets?.name || 'N/A'}</p>
+              <p className="font-bold text-slate-800 dark:text-slate-200">{request.pets?.name || 'Unknown Pet'}</p>
               <p className="text-xs text-slate-500">Applicant: {request.applicant_name}</p>
             </div>
           </div>
@@ -66,8 +68,8 @@ const AdoptionRequestsTable: React.FC = () => {
   const [selectedRequest, setSelectedRequest] = useState<AdoptionRequest | null>(null);
   const headerCheckboxRef = useRef<HTMLInputElement>(null);
 
-  const fetchRequests = useCallback(async () => {
-    setLoading(true);
+  const fetchRequests = useCallback(async (isBackground = false) => {
+    if (!isBackground) setLoading(true);
     setError(null);
 
     try {
@@ -80,14 +82,13 @@ const AdoptionRequestsTable: React.FC = () => {
           pets: r.pet_name ? { name: r.pet_name } : null,
         }));
         setRequests(formattedData as AdoptionRequest[]);
-        setLoading(false);
+        if (!isBackground) setLoading(false);
         return;
       }
 
       console.warn('RPC get_all_adoption_requests failed, attempting direct fallback...', rpcError);
 
       // Fallback: Direct select (might work if RLS allows public select or admin role is faked)
-      // Note: This relies on Supabase being configured to allow this, or the script fix_adoption_requests.sql NOT being run correctly.
       const { data: tableData, error: tableError } = await supabase
         .from('adoption_requests')
         .select('*, pets(name)')
@@ -106,21 +107,56 @@ const AdoptionRequestsTable: React.FC = () => {
 
     } catch (err: any) {
       console.error('Fetch error:', err);
-      // Give the user a clear hint about the SQL script
-      setError('Failed to fetch adoption requests. Please run "supabase/fix_adoption_requests.sql" in your Supabase SQL Editor.');
+      setError('Failed to fetch adoption requests. Database might be updating.');
     } finally {
-      setLoading(false);
+      if (!isBackground) setLoading(false);
     }
   }, []);
 
+  // Real-time subscription
   useEffect(() => {
     fetchRequests();
+
+    const channel = supabase
+      .channel('adoption-requests-realtime')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'adoption_requests',
+        },
+        (payload) => {
+          console.log('Realtime update received:', payload);
+
+          if (payload.eventType === 'INSERT') {
+            // Fetch requests again to ensure we get joined pet data
+            fetchRequests(true);
+          } else if (payload.eventType === 'UPDATE') {
+            setRequests((prev) =>
+              prev.map((req) =>
+                req.id === payload.new.id
+                  ? { ...req, ...payload.new } // Merge new data (e.g. status) while keeping existing data (e.g. pets object)
+                  : req
+              )
+            );
+          } else if (payload.eventType === 'DELETE') {
+            setRequests((prev) => prev.filter((req) => req.id !== payload.old.id));
+            setSelectedIds((prev) => prev.filter((id) => id !== payload.old.id));
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, [fetchRequests]);
 
   const filteredRequests = useMemo(() => {
     return requests.filter(r =>
       (r.pets?.name.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
-      r.applicant_name.toLowerCase().includes(searchTerm.toLowerCase())
+      (r.applicant_name?.toLowerCase() || '').includes(searchTerm.toLowerCase())
     );
   }, [requests, searchTerm]);
 
@@ -137,17 +173,56 @@ const AdoptionRequestsTable: React.FC = () => {
   }, [selectedIds, isAllSelected]);
 
   const handleBulkStatusChange = async (status: 'approved' | 'declined' | 'reviewed') => {
-    const { error } = await supabase
-      .from('adoption_requests')
-      .update({ status })
-      .in('id', selectedIds);
+    // Optimistic update
+    const previousRequests = [...requests];
+    setRequests(prev => prev.map(r => selectedIds.includes(r.id) ? { ...r, status } : r));
 
-    if (error) {
-      alert('Failed to update statuses.');
-      console.error(error);
-    } else {
-      fetchRequests();
+    try {
+      const { error } = await supabase
+        .from('adoption_requests')
+        .update({ status })
+        .in('id', selectedIds);
+
+      if (error) throw error;
+
+      // Success - clear selection
       setSelectedIds([]);
+
+    } catch (err) {
+      console.error('Failed to update statuses:', err);
+      alert('Failed to update statuses. Reverting changes.');
+      setRequests(previousRequests); // Revert on error
+      fetchRequests(true); // Re-fetch to be safe
+    }
+  };
+
+  const handleStatusChange = async (id: number, status: AdoptionRequest['status']) => {
+    // Optimistic update
+    const previousRequests = [...requests];
+    setRequests(prev => prev.map(r => r.id === id ? { ...r, status } : r));
+
+    // Update selected request if it's open
+    if (selectedRequest && selectedRequest.id === id) {
+      setSelectedRequest({ ...selectedRequest, status });
+    }
+
+    try {
+      const { error } = await supabase
+        .from('adoption_requests')
+        .update({ status })
+        .eq('id', id);
+
+      if (error) throw error;
+
+    } catch (err) {
+      console.error('Failed to update status:', err);
+      alert('Failed to update status. Reverting changes.');
+      setRequests(previousRequests);
+      if (selectedRequest && selectedRequest.id === id) {
+        const original = previousRequests.find(r => r.id === id);
+        if (original) setSelectedRequest(original);
+      }
+      fetchRequests(true);
     }
   };
 
@@ -166,11 +241,18 @@ const AdoptionRequestsTable: React.FC = () => {
   };
 
   const renderContent = () => {
-    if (loading) {
+    if (loading && requests.length === 0) {
       return <div className="text-center p-8"><LoaderCircle className="w-8 h-8 animate-spin text-indigo-500 mx-auto" /></div>
     }
-    if (error) {
-      return <div className="text-center p-8 text-red-500">{error}</div>
+    if (error && requests.length === 0) {
+      return (
+        <div className="text-center p-8 text-red-500">
+          <p>{error}</p>
+          <button onClick={() => fetchRequests()} className="mt-2 text-indigo-500 hover:underline flex items-center gap-1 justify-center mx-auto">
+            <RefreshCw size={14} /> Retry
+          </button>
+        </div>
+      );
     }
     if (filteredRequests.length === 0) {
       return <div className="text-center p-8 text-slate-500">No requests found.</div>
@@ -212,7 +294,7 @@ const AdoptionRequestsTable: React.FC = () => {
                   <td className="px-4 py-4 text-center">
                     <Checkbox checked={selectedIds.includes(request.id)} onChange={() => handleSelectOne(request.id)} />
                   </td>
-                  <td className="px-6 py-4 font-medium">{request.pets?.name || 'N/A'}</td>
+                  <td className="px-6 py-4 font-medium">{request.pets?.name || 'Unknown Pet'}</td>
                   <td className="px-6 py-4">{request.applicant_name}</td>
                   <td className="px-6 py-4 text-slate-500 dark:text-slate-400">{new Date(request.created_at).toLocaleDateString()}</td>
                   <td className="px-6 py-4">
@@ -247,6 +329,14 @@ const AdoptionRequestsTable: React.FC = () => {
               className="w-full max-w-xs bg-slate-100 dark:bg-slate-700 border-transparent rounded-lg pl-10 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
+
+          <button
+            onClick={() => fetchRequests()}
+            className="p-2 text-slate-500 hover:text-indigo-600 transition-colors"
+            title="Refresh"
+          >
+            <RefreshCw size={18} />
+          </button>
         </div>
 
         {selectedIds.length > 0 && (
@@ -263,7 +353,13 @@ const AdoptionRequestsTable: React.FC = () => {
         {renderContent()}
 
       </div>
-      {selectedRequest && <AdoptionRequestDetailModal request={selectedRequest} onClose={() => setSelectedRequest(null)} />}
+      {selectedRequest && (
+        <AdoptionRequestDetailModal
+          request={selectedRequest}
+          onClose={() => setSelectedRequest(null)}
+          onStatusUpdate={handleStatusChange}
+        />
+      )}
     </div>
   );
 };
